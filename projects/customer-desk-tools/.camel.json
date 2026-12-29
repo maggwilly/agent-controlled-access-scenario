@@ -1,0 +1,23 @@
+{
+  "name": "customer-desk-tools",
+  "title": "MCP Tool Server over a Customer System",
+  "category": "AI and agents",
+  "type": "Route",
+  "generatePom": true,
+  "dependencies": [
+    "camel:opentelemetry2",
+    "camel:micrometer",
+    "mvn:io.quarkus:quarkus-micrometer-opentelemetry",
+    "mvn:io.quarkus:quarkus-logging-json",
+    "camel:observability-services",
+    "mvn:io.quarkus:quarkus-container-image-jib",
+    "camel:mcp-server",
+    "camel:ai-tool",
+    "camel:http",
+    "camel:jsonata",
+    "camel:jackson"
+  ],
+  "defaultProperties": {
+    "quarkus.otel.metrics.enabled": "true"
+  }
+}

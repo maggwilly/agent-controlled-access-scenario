@@ -1,0 +1,65 @@
+- route:
+    id: get-customer
+    description: Tool get_customer, which reads one customer in the customer system and gives the agent a smaller model of it.
+    from:
+      id: from-get-customer
+      uri: ai-tool:get_customer
+      parameters:
+        tags: customers
+        description: Reads one customer by its id. Gives the name, e-mail address, phone, company and city.
+        parameter.customerId: integer
+        parameter.customerId.description: The id of the customer, a positive number.
+        parameter.customerId.required: "true"
+      steps:
+        - log:
+            id: log-get-customer
+            loggingLevel: INFO
+            message: '{"event":"tool.called","tool":"get_customer","customerId":"${header.customerId}"}'
+        - setProperty:
+            id: get-customer-customer-id
+            name: customerId
+            expression:
+              simple:
+                expression: ${header.customerId}
+        - setProperty:
+            id: get-customer-path
+            name: path
+            expression:
+              simple:
+                expression: /users/${header.customerId}
+        - setProperty:
+            id: get-customer-method
+            name: method
+            expression:
+              constant:
+                expression: GET
+        - setBody:
+            id: get-customer-no-body
+            expression:
+              simple:
+                expression: ${null}
+        - to:
+            id: get-customer-ask
+            uri: direct:ask-customer-system
+        - choice:
+            id: get-customer-was-it-found
+            when:
+              - id: get-customer-when-found
+                expression:
+                  simple:
+                    expression: ${header.CamelHttpResponseCode} == 200
+                steps:
+                  - to:
+                      id: get-customer-reshape
+                      uri: jsonata:mapping/customer.jsonata
+                      parameters:
+                        inputType: JsonString
+                        outputType: JsonString
+            otherwise:
+              id: get-customer-otherwise-not-found
+              steps:
+                - setBody:
+                    id: get-customer-body-not-found
+                    expression:
+                      simple:
+                        expression: No customer has the id ${exchangeProperty.customerId}.

@@ -1,0 +1,84 @@
+- route:
+    id: list-customer-tasks
+    description: Tool list_customer_tasks, which reads the tasks of one customer and keeps the open ones, or all of them when the agent asks.
+    from:
+      id: from-list-customer-tasks
+      uri: ai-tool:list_customer_tasks
+      parameters:
+        tags: customers
+        description: Lists the tasks opened for one customer, with their title and whether they are done. Open tasks only, unless includeDone is true.
+        parameter.customerId: integer
+        parameter.customerId.description: The id of the customer, a positive number.
+        parameter.customerId.required: "true"
+        parameter.includeDone: boolean
+        parameter.includeDone.description: True to list the tasks already done too.
+      steps:
+        - log:
+            id: log-list-customer-tasks
+            loggingLevel: INFO
+            message: '{"event":"tool.called","tool":"list_customer_tasks","customerId":"${header.customerId}","includeDone":"${header.includeDone}"}'
+        - setProperty:
+            id: list-customer-tasks-customer-id
+            name: customerId
+            expression:
+              simple:
+                expression: ${header.customerId}
+        - setProperty:
+            id: list-customer-tasks-path
+            name: path
+            expression:
+              simple:
+                expression: /users/${header.customerId}/todos
+        - setProperty:
+            id: list-customer-tasks-method
+            name: method
+            expression:
+              constant:
+                expression: GET
+        - setProperty:
+            id: list-customer-tasks-include-done
+            name: includeDone
+            expression:
+              simple:
+                expression: ${header.includeDone}
+        - setBody:
+            id: list-customer-tasks-no-body
+            expression:
+              simple:
+                expression: ${null}
+        - to:
+            id: list-customer-tasks-ask
+            uri: direct:ask-customer-system
+        - choice:
+            id: which-tasks-to-give
+            when:
+              - id: when-the-customer-is-unknown
+                expression:
+                  simple:
+                    expression: ${header.CamelHttpResponseCode} == 404
+                steps:
+                  - setBody:
+                      id: body-no-customer-for-tasks
+                      expression:
+                        simple:
+                          expression: No customer has the id ${exchangeProperty.customerId}.
+              - id: when-every-task-is-asked
+                expression:
+                  simple:
+                    expression: ${exchangeProperty.includeDone} == 'true'
+                steps:
+                  - to:
+                      id: reshape-all-tasks
+                      uri: jsonata:mapping/tasks.jsonata
+                      parameters:
+                        inputType: JsonString
+                        outputType: JsonString
+            otherwise:
+              id: otherwise-open-tasks-only
+              steps:
+                - to:
+                    id: reshape-open-tasks
+                    uri: jsonata:mapping/open-tasks.jsonata
+                    parameters:
+                      inputType: JsonString
+                      outputType: JsonString

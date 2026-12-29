@@ -1,0 +1,68 @@
+== The simulated customer system, called directly
+{"error":"key required"} [401]
+{"id":1,"name":"Alba Example","email":"alba@example.com","phone":"+00 000 000 001","company":{"name":"Example Fabrics"},"address":{"city":"Porto"}} [200]
+== The tool server
+session opened
+> tools/list
+"name":"list_customer_tasks"
+"name":"get_customer"
+"name":"create_customer_task"
+[200]
+> "name":"get_customer","arguments":{"customerId":1}
+{"jsonrpc":"2.0","id":3,"result":{"isError":false,"content":[{"text":"{\"customerId\":\"1\",\"name\":\"Alba Example\",\"email\":\"alba@example.com\",\"phone\":\"+00 000 000 001\",\"company\":\"Example Fabrics\",\"city\":\"Porto\"}","type":"text"}]}}
+[200]
+> "name":"get_customer","arguments":{"customerId":9}
+{"jsonrpc":"2.0","id":3,"result":{"isError":false,"content":[{"text":"No customer has the id 9.","type":"text"}]}}
+[200]
+> "name":"list_customer_tasks","arguments":{"customerId":1}
+{"jsonrpc":"2.0","id":3,"result":{"isError":false,"content":[{"text":"{\"tasks\":[{\"taskId\":\"101\",\"title\":\"Send the renewal quote\",\"done\":false}]}","type":"text"}]}}
+[200]
+> "name":"list_customer_tasks","arguments":{"customerId":1,"includeDone":true}
+{"jsonrpc":"2.0","id":3,"result":{"isError":false,"content":[{"text":"{\"tasks\":[{\"taskId\":\"101\",\"title\":\"Send the renewal quote\",\"done\":false},{\"taskId\":\"102\",\"title\":\"Confirm the delivery address\",\"done\":true}]}","type":"text"}]}}
+[200]
+> "name":"list_customer_tasks","arguments":{"customerId":9}
+{"jsonrpc":"2.0","id":3,"result":{"isError":false,"content":[{"text":"No customer has the id 9.","type":"text"}]}}
+[200]
+> "name":"create_customer_task","arguments":{"customerId":2,"title":"Check the \"blue\" order"}
+{"jsonrpc":"2.0","id":3,"result":{"isError":false,"content":[{"text":"{\"taskId\":\"9001\",\"customerId\":\"2\",\"title\":\"Check the \\\"blue\\\" order\",\"done\":false}","type":"text"}]}}
+[200]
+> "name":"create_customer_task","arguments":{"customerId":9,"title":"No such customer"}
+{"jsonrpc":"2.0","id":3,"result":{"isError":false,"content":[{"text":"No customer has the id 9.","type":"text"}]}}
+[200]
+== What the simulated system received
+      2 "message":"sim GET customer 1"
+      1 "message":"sim GET customer 9"
+      2 "message":"sim GET tasks of customer 1"
+      1 "message":"sim GET tasks of customer 9"
+      1 "message":"sim POST task for customer 2"
+      1 "message":"sim POST task for customer 9"
+      1 "message":"sim refused a call without the key"
+== Arguments outside the contract
+> "name":"get_customer","arguments":{"customerId":"abc"}
+{"jsonrpc":"2.0","id":3,"result":{"isError":false,"content":[{"text":"customerId must be a positive number.","type":"text"}]}}
+[200]
+> "name":"get_customer","arguments":{"customerId":"1/../2"}
+{"jsonrpc":"2.0","id":3,"result":{"isError":false,"content":[{"text":"customerId must be a positive number.","type":"text"}]}}
+[200]
+> "name":"get_customer","arguments":{"customerId":-1}
+{"jsonrpc":"2.0","id":3,"result":{"isError":false,"content":[{"text":"customerId must be a positive number.","type":"text"}]}}
+[200]
+> "name":"get_customer","arguments":{}
+{"jsonrpc":"2.0","id":3,"result":{"isError":true,"content":[{"text":"Missing required argument 'customerId' for tool 'get_customer'","type":"text"}]}}
+[200]
+> "name":"create_customer_task","arguments":{"customerId":2}
+{"jsonrpc":"2.0","id":3,"result":{"isError":true,"content":[{"text":"Missing required argument 'title' for tool 'create_customer_task'","type":"text"}]}}
+[200]
+calls received by the simulated system meanwhile: 0
+== The tool server holds a wrong key
+session opened
+> "name":"get_customer","arguments":{"customerId":1}
+{"jsonrpc":"2.0","id":3,"result":{"isError":true,"content":[{"text":"Tool execution failed","type":"text"}]}}
+[200]
+== The simulated system is stopped
+> "name":"get_customer","arguments":{"customerId":1}
+{"jsonrpc":"2.0","id":3,"result":{"isError":true,"content":[{"text":"Tool execution failed","type":"text"}]}}
+[200]
+== Events in the log of the tool server
+      1 customer-system.failed,status:401
+      1 customer-system.unreachable,cause:HttpHostConnectException

@@ -1,0 +1,3 @@
+{
+  "tasks": [$[completed = false].{ "taskId": $string(id), "title": title, "done": completed }]
+}

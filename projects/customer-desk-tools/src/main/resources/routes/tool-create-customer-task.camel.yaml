@@ -1,0 +1,78 @@
+- route:
+    id: create-customer-task
+    description: Tool create_customer_task, which opens a task for one customer in the customer system.
+    from:
+      id: from-create-customer-task
+      uri: ai-tool:create_customer_task
+      parameters:
+        tags: customers
+        description: Opens a task for one customer and gives back the task created.
+        parameter.customerId: integer
+        parameter.customerId.description: The id of the customer, a positive number.
+        parameter.customerId.required: "true"
+        parameter.title: string
+        parameter.title.description: What has to be done, in a few words.
+        parameter.title.required: "true"
+      steps:
+        - log:
+            id: log-create-customer-task
+            loggingLevel: INFO
+            message: '{"event":"tool.called","tool":"create_customer_task","customerId":"${header.customerId}"}'
+        - setProperty:
+            id: create-customer-task-customer-id
+            name: customerId
+            expression:
+              simple:
+                expression: ${header.customerId}
+        - setProperty:
+            id: create-customer-task-path
+            name: path
+            expression:
+              simple:
+                expression: /users/${header.customerId}/todos
+        - setProperty:
+            id: create-customer-task-method
+            name: method
+            expression:
+              constant:
+                expression: POST
+        - setBody:
+            id: create-customer-task-title
+            expression:
+              simple:
+                expression: ${header.title}
+        - marshal:
+            id: create-customer-task-title-as-json
+            description: The title becomes a JSON text, with its quotes and special characters escaped.
+            json:
+              library: Jackson
+        - setBody:
+            id: create-customer-task-body
+            expression:
+              simple:
+                expression: '{"title":${bodyAs(String)},"completed":false}'
+        - to:
+            id: create-customer-task-ask
+            uri: direct:ask-customer-system
+        - choice:
+            id: create-customer-task-was-it-found
+            when:
+              - id: create-customer-task-when-found
+                expression:
+                  simple:
+                    expression: ${header.CamelHttpResponseCode} == 201
+                steps:
+                  - to:
+                      id: create-customer-task-reshape
+                      uri: jsonata:mapping/created-task.jsonata
+                      parameters:
+                        inputType: JsonString
+                        outputType: JsonString
+            otherwise:
+              id: create-customer-task-otherwise-not-found
+              steps:
+                - setBody:
+                    id: create-customer-task-body-not-found
+                    expression:
+                      simple:
+                        expression: No customer has the id ${exchangeProperty.customerId}.

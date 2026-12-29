@@ -1,0 +1,97 @@
+- route:
+    id: ask-customer-system
+    description: Calls the customer system at the path and with the method the tool chose. An id that is not a number never reaches it, and nothing of the agent's call is forwarded.
+    from:
+      id: from-ask-customer-system
+      uri: direct:ask-customer-system
+      steps:
+        - filter:
+            id: when-the-id-is-not-a-number
+            description: The path is built from the id, so it is checked before any call. The agent gets a sentence it can act on.
+            expression:
+              simple:
+                expression: ${exchangeProperty.customerId} !regex '^[0-9]{1,10}$'
+            steps:
+              - setBody:
+                  id: body-id-refused
+                  expression:
+                    constant:
+                      expression: customerId must be a positive number.
+              - stop:
+                  id: answer-without-calling
+        - removeHeaders:
+            id: drop-the-call-headers
+            description: Neither the arguments nor the headers of the agent's call go to the customer system.
+            pattern: "*"
+        - setHeader:
+            id: set-accept
+            name: Accept
+            expression:
+              constant:
+                expression: application/json
+        - setHeader:
+            id: set-accept-encoding
+            description: Asked for explicitly, or the HTTP client offers Brotli, which needs a native decoder the runtime may not have.
+            name: Accept-Encoding
+            expression:
+              constant:
+                expression: gzip
+        - setHeader:
+            id: set-content-type
+            name: Content-Type
+            expression:
+              constant:
+                expression: application/json
+        - setHeader:
+            id: set-customer-system-key
+            name: X-Api-Key
+            expression:
+              constant:
+                expression: "{{customers.api.key}}"
+        - setHeader:
+            id: set-method
+            name: CamelHttpMethod
+            expression:
+              simple:
+                expression: ${exchangeProperty.method}
+        - doTry:
+            id: try-the-customer-system
+            description: A call that cannot be made, or that takes too long, is told to the agent in one fixed sentence. The cause stays in the log, with the address.
+            steps:
+              - toD:
+                  id: call-customer-system
+                  uri: "{{customers.api.url}}${exchangeProperty.path}"
+                  parameters:
+                    throwExceptionOnFailure: false
+                    responseTimeout: "{{customers.api.timeout}}"
+            doCatch:
+              - id: when-the-call-could-not-be-made
+                exception:
+                  - java.lang.Exception
+                steps:
+                  - log:
+                      id: log-call-not-made
+                      loggingLevel: ERROR
+                      message: '{"event":"customer-system.unreachable","cause":"${exception.class.simpleName}"}'
+                  - throwException:
+                      id: fail-unreachable
+                      exceptionType: java.lang.IllegalStateException
+                      message: The customer system is not available.
+        - convertBodyTo:
+            id: read-answer
+            type: java.lang.String
+        - filter:
+            id: when-the-customer-system-failed
+            description: The agent is told the tool failed; the status stays in the log.
+            expression:
+              simple:
+                expression: ${header.CamelHttpResponseCode} != 200 && ${header.CamelHttpResponseCode} != 201 && ${header.CamelHttpResponseCode} != 404
+            steps:
+              - log:
+                  id: log-customer-system-failed
+                  loggingLevel: ERROR
+                  message: '{"event":"customer-system.failed","status":"${header.CamelHttpResponseCode}"}'
+              - throwException:
+                  id: fail-the-call
+                  exceptionType: java.lang.IllegalStateException
+                  message: The customer system is not available.

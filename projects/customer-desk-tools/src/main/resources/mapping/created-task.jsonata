@@ -1,0 +1,6 @@
+{
+  "taskId": $string(id),
+  "customerId": $string(userId),
+  "title": title,
+  "done": completed
+}

@@ -1,0 +1,113 @@
+# A simulated customer system: two customers, their tasks, and a task creation that keeps nothing.
+- route:
+    id: check-key
+    from:
+      uri: direct:check-key
+      steps:
+        - filter:
+            simple: "${header.X-Api-Key} != '{{sim.key}}'"
+            steps:
+              - log: "sim refused a call without the key"
+              - setHeader:
+                  name: CamelHttpResponseCode
+                  constant: 401
+              - setHeader:
+                  name: Content-Type
+                  constant: application/json
+              - setBody:
+                  constant: '{"error":"key required"}'
+              - stop: {}
+- route:
+    id: sim-customer
+    from:
+      uri: platform-http:/users/{id}
+      parameters:
+        httpMethodRestrict: GET
+      steps:
+        - to: direct:check-key
+        - log: "sim GET customer ${header.id}"
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - choice:
+            when:
+              - simple: "${header.id} == '1'"
+                steps:
+                  - setBody:
+                      constant: '{"id":1,"name":"Alba Example","email":"alba@example.com","phone":"+00 000 000 001","company":{"name":"Example Fabrics"},"address":{"city":"Porto"}}'
+              - simple: "${header.id} == '2'"
+                steps:
+                  - setBody:
+                      constant: '{"id":2,"name":"Bram Example","email":"bram@example.com","phone":"+00 000 000 002","company":{"name":"Example Tooling"},"address":{"city":"Gent"}}'
+            otherwise:
+              steps:
+                - setHeader:
+                    name: CamelHttpResponseCode
+                    constant: 404
+                - setBody:
+                    constant: '{"error":"customer not found"}'
+- route:
+    id: sim-tasks
+    from:
+      uri: platform-http:/users/{id}/todos
+      parameters:
+        httpMethodRestrict: GET
+      steps:
+        - to: direct:check-key
+        - log: "sim GET tasks of customer ${header.id}"
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - choice:
+            when:
+              - simple: "${header.id} == '1'"
+                steps:
+                  - setBody:
+                      constant: '[{"id":101,"userId":1,"title":"Send the renewal quote","completed":false},{"id":102,"userId":1,"title":"Confirm the delivery address","completed":true}]'
+              - simple: "${header.id} == '2'"
+                steps:
+                  - setBody:
+                      constant: '[{"id":201,"userId":2,"title":"Call back about the invoice","completed":false}]'
+            otherwise:
+              steps:
+                - setHeader:
+                    name: CamelHttpResponseCode
+                    constant: 404
+                - setBody:
+                    constant: '{"error":"customer not found"}'
+- route:
+    id: sim-create-task
+    from:
+      uri: platform-http:/users/{id}/todos
+      parameters:
+        httpMethodRestrict: POST
+      steps:
+        - to: direct:check-key
+        - log: "sim POST task for customer ${header.id}"
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - choice:
+            when:
+              - simple: "${header.id} == '1' || ${header.id} == '2'"
+                steps:
+                  - setProperty:
+                      name: title
+                      jsonpath: $.title
+                  - setBody:
+                      simple: ${exchangeProperty.title}
+                  - marshal:
+                      json:
+                        library: Jackson
+                  - setBody:
+                      simple: '{"id":9001,"userId":${header.id},"title":${bodyAs(String)},"completed":false}'
+                  - setHeader:
+                      name: CamelHttpResponseCode
+                      constant: 201
+            otherwise:
+              steps:
+                - setHeader:
+                    name: CamelHttpResponseCode
+                    constant: 404
+                - setBody:
+                    constant: '{"error":"customer not found"}'
