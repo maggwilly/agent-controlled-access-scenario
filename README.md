@@ -4,6 +4,8 @@ Reference scenario. The systems and the data are fictitious.
 
 An agent reads customers and opens follow-up tasks through three tools. Each tool is an Apache Camel route, the agent never holds the key of the customer system, and the answers are cut down to what it needs.
 
+The scenario is described in [Giving an agent controlled access to company data](https://blog.rmia.io/giving-an-agent-controlled-access-to-company-data/) and, in French, in [Donner à un agent un accès contrôlé aux données de l'entreprise](https://blog.rmia.io/fr/donner-a-un-agent-un-acces-controle-aux-donnees/).
+
 ![The agent goes through the AI gateway to the tool server; the tool server calls the simulated customer system](schema/agent-controlled-access.en.drawio.svg)
 
 This repository holds the tool server and the simulated customer system, and runs them on one machine. The gateway of the diagram, which decides which caller may use which tool, is not part of it and was not run.
